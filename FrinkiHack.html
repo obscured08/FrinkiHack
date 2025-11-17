@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FrinkiHack GIF Manipulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+        }
+        .container {
+            max-width: 900px;
+        }
+        .slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #f59e0b; /* Amber 500 */
+            cursor: pointer;
+            border-radius: 50%;
+            border: 2px solid #fff;
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.2);
+        }
+        .slider-track {
+            height: 8px;
+            background: #cbd5e1; /* Slate 300 */
+            border-radius: 4px;
+        }
+        /* Custom styles for range input in different browsers */
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            margin-top: -4px;
+            width: 16px; height: 16px; background: #f59e0b; cursor: pointer; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 5px rgba(0, 0, 0, 0.2);
+        }
+        input[type=range]::-moz-range-thumb {
+            width: 16px; height: 16px; background: #f59e0b; cursor: pointer; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 5px rgba(0, 0, 0, 0.2);
+        }
+        input[type=range]::-ms-thumb {
+            width: 16px; height: 16px; background: #f59e0b; cursor: pointer; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 5px rgba(0, 0, 0, 0.2);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 8px; background: #cbd5e1; border-radius: 4px;
+        }
+        input[type=range]::-moz-range-track {
+            height: 8px; background: #cbd5e1; border-radius: 4px;
+        }
+        input[type=range]::-ms-track {
+            height: 8px; background: #cbd5e1; border-radius: 4px;
+        }
+        /* Ensure the input range itself is styled */
+        input[type=range] {
+            width: 100%;
+            height: 16px;
+            background: transparent;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 min-h-screen flex justify-center items-start">
+
+    <div id="app-container" class="container w-full bg-white p-6 md:p-10 rounded-xl shadow-2xl space-y-8">
+        <h1 class="text-3xl font-bold text-gray-800 border-b-2 border-amber-500 pb-2">FrinkiHack - The Frinkiac GIF Manipulator</h1>
+        
+        <!-- URL Input and Load Section -->
+        <section class="space-y-4 p-4 border rounded-lg bg-gray-50">
+            <label for="url-input" class="block text-lg font-medium text-gray-700">Frinkiac GIF URL:</label>
+            <div class="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-4">
+                <input type="url" id="url-input" value="https://frinkiac.com/gif/S04E09/1260425/1263127/"
+                       class="flex-grow p-3 border border-gray-300 rounded-lg focus:ring-amber-500 focus:border-amber-500"
+                       placeholder="e.g., https://frinkiac.com/gif/S04E09/1260425/1263127/">
+                <button id="load-url-btn" onclick="loadUrl()"
+                        class="px-6 py-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition duration-150 shadow-md">
+                    Load GIF
+                </button>
+            </div>
+            <p id="url-status" class="text-sm text-gray-500 mt-2"></p>
+        </section>
+
+        <!-- GIF Display and Controls -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            
+            <!-- GIF Display Area -->
+            <div class="flex flex-col items-center p-4 bg-gray-100 rounded-lg shadow-inner">
+                <h2 class="text-xl font-semibold mb-3 text-gray-700">Current GIF</h2>
+                <!-- Element for displaying the direct asset URL -->
+                <p id="gif-direct-url" class="text-xs text-gray-500 mb-3 break-all hidden w-full text-center px-2">
+                    <span class="font-medium text-gray-700">Direct URL:</span> 
+                    <a id="gif-direct-url-link" href="#" target="_blank" class="text-blue-500 hover:text-blue-700 underline"></a>
+                </p>
+                <div id="gif-container" class="w-full h-auto max-w-full overflow-hidden rounded-lg bg-white p-2 flex justify-center items-center min-h-[300px]">
+                    <!-- Removed inline onerror attribute -->
+                    <img id="gif-image" 
+                           class="max-w-full max-h-[400px] object-contain hidden" 
+                           src="" alt="Generated Frinkiac GIF">
+                    <p id="gif-placeholder" class="text-gray-400 text-center">Load a Frinkiac URL to begin manipulating the frames.</p>
+                    <p id="gif-loading" class="text-amber-500 font-semibold hidden">Loading GIF...</p>
+                </div>
+                <p id="current-params" class="text-sm text-gray-600 mt-3 font-mono"></p>
+            </div>
+            
+            <!-- Frame Controls -->
+            <div id="controls-panel" class="space-y-6 lg:space-y-8 p-4 border rounded-lg bg-gray-50 shadow-md transition duration-300 opacity-50 pointer-events-none">
+                <h2 class="text-xl font-semibold text-gray-700">Frame Adjustments</h2>
+                
+                <div id="start-frame-control" class="space-y-2">
+                    <label for="start-slider" class="block text-base font-medium text-gray-700">Start Frame: <span id="start-value" class="font-bold text-amber-600">0</span></label>
+                    <input type="range" id="start-slider" min="0" value="0" step="1" class="w-full">
+                    <div class="flex space-x-2">
+                        <button onclick="adjustFrame('start', -100)" class="adjust-btn">-100</button>
+                        <button onclick="adjustFrame('start', -10)" class="adjust-btn">-10</button>
+                        <button onclick="adjustFrame('start', -1)" class="adjust-btn">-1</button>
+                        <button onclick="adjustFrame('start', 1)" class="adjust-btn">+1</button>
+                        <button onclick="adjustFrame('start', 10)" class="adjust-btn">+10</button>
+                        <button onclick="adjustFrame('start', 100)" class="adjust-btn">+100</button>
+                    </div>
+                </div>
+
+                <div id="end-frame-control" class="space-y-2">
+                    <label for="end-slider" class="block text-base font-medium text-gray-700">End Frame: <span id="end-value" class="font-bold text-amber-600">0</span></label>
+                    <input type="range" id="end-slider" min="0" value="0" step="1" class="w-full">
+                    <div class="flex space-x-2">
+                        <button onclick="adjustFrame('end', -100)" class="adjust-btn">-100</button>
+                        <button onclick="adjustFrame('end', -10)" class="adjust-btn">-10</button>
+                        <button onclick="adjustFrame('end', -1)" class="adjust-btn">-1</button>
+                        <button onclick="adjustFrame('end', 1)" class="adjust-btn">+1</button>
+                        <button onclick="adjustFrame('end', 10)" class="adjust-btn">+10</button>
+                        <button onclick="adjustFrame('end', 100)" class="adjust-btn">+100</button>
+                    </div>
+                </div>
+                
+                <button id="generate-btn" onclick="generateMedia()"
+                        class="w-full py-4 bg-amber-500 text-white font-bold text-xl rounded-lg hover:bg-amber-600 transition duration-150 shadow-lg mt-6">
+                    Generate New GIF
+                </button>
+            </div>
+        </div>
+        
+    </div>
+
+    <script>
+        // Global state
+        let currentEpisode = '';
+        let currentStart = 0;
+        let currentEnd = 0;
+        let maxFrame = 3000000; // A high default max frame value
+
+        // Selectors
+        const urlInput = document.getElementById('url-input');
+        const urlStatus = document.getElementById('url-status');
+        const gifImage = document.getElementById('gif-image');
+        const gifPlaceholder = document.getElementById('gif-placeholder');
+        const gifLoading = document.getElementById('gif-loading');
+        const currentParamsDisplay = document.getElementById('current-params');
+        const controlsPanel = document.getElementById('controls-panel');
+        
+        // New selectors for the direct URL display
+        const gifDirectUrlDisplay = document.getElementById('gif-direct-url');
+        const gifDirectUrlLink = document.getElementById('gif-direct-url-link');
+
+        const startSlider = document.getElementById('start-slider');
+        const startValueDisplay = document.getElementById('start-value');
+        const endSlider = document.getElementById('end-slider');
+        const endValueDisplay = document.getElementById('end-value');
+        
+        // Tailwind class for adjustment buttons
+        const ADJUST_BTN_CLASS = "flex-1 py-2 text-sm bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition duration-150";
+        document.querySelectorAll('.adjust-btn').forEach(btn => {
+            btn.className = ADJUST_BTN_CLASS;
+        });
+
+        // Add a listener to hide the loading indicator when the image successfully loads
+        gifImage.onload = () => {
+            gifLoading.classList.add('hidden');
+            gifImage.classList.remove('hidden');
+        };
+
+        /**
+         * Function called when the media (now image) fails to load.
+         */
+        function handleMediaError() {
+            gifImage.classList.add('hidden');
+            gifLoading.classList.add('hidden');
+            gifPlaceholder.textContent = 'GIF failed to load. Check URL, frames, or if the frames exist.';
+            gifPlaceholder.classList.remove('hidden');
+        }
+        
+        // ** FIX: Assign the error handler programmatically **
+        gifImage.onerror = handleMediaError;
+
+        /**
+         * Parses the Frinkiac URL to extract the episode, start, and end frame numbers.
+         */
+        function parseUrl(url) {
+            try {
+                // Regex to match the "gif/SXXEXX/START/END/" pattern anywhere in the string.
+                const regex = /gif\/([A-Z0-9]+)\/(\d+)\/(\d+)\/?/;
+                const match = url.match(regex);
+
+                if (match && match.length === 4) {
+                    const episode = match[1];
+                    const start = parseInt(match[2], 10);
+                    const end = parseInt(match[3], 10);
+
+                    if (isNaN(start) || isNaN(end)) {
+                        return null; 
+                    }
+
+                    return { episode, start, end };
+                }
+                return null;
+            } catch (error) {
+                console.error("URL parsing error:", error);
+                return null;
+            }
+        }
+
+        /**
+         * Updates the UI to show the generated GIF's direct asset URL.
+         * @param {string} url - The direct GIF asset URL.
+         */
+        function updateGifUrlDisplay(url) {
+            gifDirectUrlLink.href = url;
+            gifDirectUrlLink.textContent = url;
+            gifDirectUrlDisplay.classList.remove('hidden');
+        }
+
+        /**
+         * Updates the UI with the current parameters and enables controls.
+         */
+        function updateUI(episode, start, end) {
+            // Update global state
+            currentEpisode = episode;
+            currentStart = start;
+            currentEnd = end;
+            
+            // Set max frame, giving a buffer
+            maxFrame = Math.max(maxFrame, end + 50000); 
+
+            // Configure Sliders
+            startSlider.max = maxFrame;
+            endSlider.max = maxFrame;
+            
+            startSlider.value = currentStart;
+            endSlider.value = currentEnd;
+
+            // Update display values
+            startValueDisplay.textContent = currentStart;
+            endValueDisplay.textContent = currentEnd;
+
+            // Update info display
+            currentParamsDisplay.innerHTML = 
+                `<span class="font-semibold">Episode:</span> ${currentEpisode} | 
+                 <span class="font-semibold">Start:</span> ${currentStart} | 
+                 <span class="font-semibold">End:</span> ${currentEnd}`;
+            
+            // Enable controls
+            controlsPanel.classList.remove('opacity-50', 'pointer-events-none');
+
+            // Set up slider event listeners
+            startSlider.oninput = () => {
+                currentStart = parseInt(startSlider.value, 10);
+                startValueDisplay.textContent = currentStart;
+            };
+            
+            endSlider.oninput = () => {
+                currentEnd = parseInt(endSlider.value, 10);
+                endValueDisplay.textContent = currentEnd;
+            };
+        }
+
+        /**
+         * Constructs the direct Frinkiac GIF URL.
+         */
+        function getNewMediaUrl(start, end) {
+            const safeStart = Math.min(start, end);
+            const safeEnd = Math.max(start, end);
+            
+            // Constructing the URL that redirects to the GIF asset
+            return `https://frinkiac.com/gif/${currentEpisode}/${safeStart}/${safeEnd}.gif`;
+        }
+
+        /**
+         * Main function to load and display the GIF from the URL input.
+         */
+        function loadUrl() {
+            const url = urlInput.value.trim();
+            if (!url) {
+                urlStatus.textContent = 'Please enter a URL.';
+                urlStatus.className = 'text-sm text-red-500 mt-2';
+                return;
+            }
+
+            const parsed = parseUrl(url);
+
+            if (parsed) {
+                // Update global state and UI displays
+                updateUI(parsed.episode, parsed.start, parsed.end);
+                
+                urlStatus.textContent = `URL parsed successfully. Episode: ${parsed.episode}`;
+                urlStatus.className = 'text-sm text-green-600 mt-2';
+                
+                // Show Loading State
+                gifImage.classList.add('hidden');
+                gifPlaceholder.classList.add('hidden');
+                gifLoading.classList.remove('hidden');
+
+                // Generate the direct GIF URL
+                const newUrl = getNewMediaUrl(parsed.start, parsed.end);
+                gifImage.src = newUrl;
+
+                // Update the direct URL display
+                updateGifUrlDisplay(newUrl); 
+            } else {
+                urlStatus.textContent = 'Invalid Frinkiac URL format. Expected: .../gif/SXXEXX/START/END/';
+                urlStatus.className = 'text-sm text-red-500 mt-2';
+                gifImage.classList.add('hidden');
+                gifLoading.classList.add('hidden');
+                gifPlaceholder.textContent = 'Load a Frinkiac URL to begin manipulating the frames.';
+                gifPlaceholder.classList.remove('hidden');
+                controlsPanel.classList.add('opacity-50', 'pointer-events-none');
+                gifDirectUrlDisplay.classList.add('hidden'); // Hide URL display on error
+            }
+        }
+
+        /**
+         * Adjusts the start or end frame by a given amount.
+         */
+        function adjustFrame(type, amount) {
+            if (!currentEpisode) {
+                showModal("Error", "Please load a valid Frinkiac URL first.");
+                return;
+            }
+
+            let slider, valueDisplay, currentValue;
+            
+            if (type === 'start') {
+                slider = startSlider;
+                valueDisplay = startValueDisplay;
+                currentValue = currentStart;
+            } else {
+                slider = endSlider;
+                valueDisplay = endValueDisplay;
+                currentValue = currentEnd;
+            }
+
+            let newValue = currentValue + amount;
+            
+            // Clamp the value to be within 0 and maxFrame
+            newValue = Math.max(0, Math.min(newValue, maxFrame));
+
+            if (type === 'start') {
+                currentStart = newValue;
+            } else {
+                currentEnd = newValue;
+            }
+            
+            // Update slider and display
+            slider.value = newValue;
+            valueDisplay.textContent = newValue;
+        }
+
+        /**
+         * Generates and displays the new GIF based on the current slider values.
+         */
+        function generateMedia() {
+            if (!currentEpisode) {
+                showModal("Error", "Please load a valid Frinkiac URL first.");
+                return;
+            }
+            
+            const newStart = parseInt(startSlider.value, 10);
+            const newEnd = parseInt(endSlider.value, 10);
+
+            let finalStart = newStart;
+            let finalEnd = newEnd;
+            let showWarning = false;
+
+            // Simple validation: ensure end is greater than start
+            if (newEnd <= newStart) {
+                finalEnd = newStart + 1;
+                endSlider.value = finalEnd;
+                endValueDisplay.textContent = finalEnd;
+                currentEnd = finalEnd;
+                showWarning = true;
+            }
+            
+            // Generate the new GIF URL (using the final validated start/end frames)
+            const newUrl = getNewMediaUrl(finalStart, finalEnd);
+            // The URL we show in the box is the standard page URL for the Frinkiac site
+            const newPageUrl = `https://frinkiac.com/gif/${currentEpisode}/${finalStart}/${finalEnd}/`;
+
+            // Show Loading State
+            gifImage.classList.add('hidden');
+            gifPlaceholder.classList.add('hidden');
+            gifLoading.classList.remove('hidden');
+            
+            // Update the display GIF source
+            gifImage.src = newUrl;
+            
+            // Update the display parameters (sets global currentStart/End)
+            updateUI(currentEpisode, finalStart, finalEnd);
+
+            urlStatus.textContent = 'New GIF generated!';
+            urlStatus.className = 'text-sm text-blue-600 mt-2';
+            
+            // Update the input field with the new page URL for easy sharing/copying
+            urlInput.value = newPageUrl;
+            
+            // Update the direct URL display
+            updateGifUrlDisplay(newUrl); 
+
+            if (showWarning) {
+                showModal("Warning", "The End Frame must be greater than the Start Frame. The End Frame was automatically adjusted to: " + finalEnd);
+            }
+        }
+
+        /**
+         * Creates and shows a custom modal message box.
+         */
+        function showModal(title, message) {
+            const existingModal = document.getElementById('custom-modal');
+            if (existingModal) existingModal.remove();
+
+            const modalHtml = `
+                <div id="custom-modal" class="fixed inset-0 bg-gray-600 bg-opacity-75 flex justify-center items-center z-50 p-4">
+                    <div class="bg-white rounded-xl p-6 w-full max-w-sm shadow-2xl space-y-4">
+                        <h3 class="text-xl font-bold text-gray-800 border-b pb-2">${title}</h3>
+                        <p class="text-gray-600">${message}</p>
+                        <button onclick="document.getElementById('custom-modal').remove()" 
+                                class="w-full py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition">
+                            Close
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.body.insertAdjacentHTML('beforeend', modalHtml);
+        }
+
+        // Initialize the app with the placeholder
+        window.onload = () => {
+            // Load the default URL on page load for convenience
+            loadUrl();
+        };
+
+    </script>
+</body>
+</html>
